@@ -178,6 +178,7 @@ body{background:radial-gradient(ellipse at 90% 0%,#19263b 0%,#0d101b 46%);min-he
 @media(prefers-reduced-motion:reduce){.analytics-bar{transition:none}}
 .mshero{display:flex;align-items:center;gap:20px;margin:16px 0 22px}.mshero h3{margin:0}.msitem{display:flex;align-items:flex-start;gap:12px;padding:13px 0;border-top:1px solid #ffffff15}.msitem details{flex:1;min-width:0}.msitem summary{cursor:pointer;font-weight:600}.msitem p{line-height:1.6}#msring{width:94px;height:94px;flex:none;border-radius:50%;background:conic-gradient(#a78bfa var(--ms,0%),#ffffff12 0);display:grid;place-items:center;position:relative}#msring:before{content:'';position:absolute;inset:7px;border-radius:50%;background:#141827}#mspercent{position:relative;font-size:21px}.msitem .check{flex:none}
 .chainhero{margin:25px 0 22px;padding:20px;border:1px solid #39465d;border-radius:24px;background:linear-gradient(145deg,#222c40,#141b2a);overflow:hidden}.chainhead{display:flex;align-items:center;justify-content:space-between;gap:8px}.chainnumber{font-size:clamp(28px,7vw,42px);font-weight:900;margin-top:8px}.chainunit{font-size:12px;color:#b6bfd2;font-weight:600}.chainbest{font-size:10px;letter-spacing:.1em;color:#a6b0c5;text-align:right}.chainbest strong{display:block;font-size:23px;color:#f5f5fa;letter-spacing:0}.chainlinks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin:20px 0 10px}.chainlink{text-align:center;min-width:0;color:#7c879c}.chainlink svg{display:block;width:100%;height:auto;overflow:visible}.chainlink.done{color:#77d8a4}.chainlink.pending{color:#ad83ff}.chainlink small{font-size:10px;display:block;margin-top:6px}.chainlink .linkshape{fill:none;stroke:currentColor;stroke-width:4}.chainlink.missed .linkshape,.chainlink.pending .linkshape{stroke-dasharray:5 4}.chainlink.fresh svg{animation:chainjoin .65s cubic-bezier(.2,.8,.2,1) both}@keyframes chainjoin{0%{transform:scale(.55) rotate(-25deg);opacity:.25}65%{transform:scale(1.13);filter:drop-shadow(0 0 7px #77d8a4)}100%{transform:scale(1);opacity:1}}@media(prefers-reduced-motion:reduce){.chainlink.fresh svg{animation:none}}#chainmessage{font-size:12px;margin:12px 0 0;line-height:1.5}
+.chainlinks{display:block}.chainlinks>svg{display:block;width:100%;height:auto;overflow:visible}.chain-new-link{transform-box:fill-box;transform-origin:center;animation:chainjoin .65s cubic-bezier(.2,.8,.2,1) both}@media(prefers-reduced-motion:reduce){.chain-new-link{animation:none}}
 </style>
 
 </head>
@@ -510,16 +511,34 @@ $('chainbest').textContent=best+'x';
 const fresh=lastChainToday?.date===now&&!lastChainToday.done&&todayDone;
 lastChainToday={date:now,done:todayDone};
 const container=$('chainlinks');container.replaceChildren();
+const days=[];
 for(let i=6;i>=0;i--){
 const d=new Date(current);d.setDate(d.getDate()-i);
-const date=iso(d),done=complete(date);
-const item=document.createElement('div');
-item.className='chainlink '+(done?'done':i===0?'pending':'missed')+(fresh&&i===0?' fresh':'');
-item.title=date+' · '+(done?'Complete':i===0?'In progress':'Not complete');
-item.setAttribute('aria-label',item.title);
-item.innerHTML='<svg viewBox="0 0 48 36" aria-hidden="true"><rect class="linkshape" x="5" y="9" width="38" height="18" rx="9" transform="rotate('+(i%2?'-28':'28')+' 24 18)"/></svg><small>'+d.getDate()+'.'+(d.getMonth()+1)+'</small>';
-container.append(item);
+days.push({date:iso(d),label:d.getDate()+'.'+(d.getMonth()+1),done:complete(iso(d)),today:i===0});
 }
+const ns='http://www.w3.org/2000/svg';
+const svg=document.createElementNS(ns,'svg');
+svg.setAttribute('viewBox','0 0 336 78');
+svg.setAttribute('role','img');
+svg.setAttribute('aria-label',days.map(d=>d.date+' '+(d.done?'complete':d.today?'in progress':'missed')).join(', '));
+function node(tag,attrs,parent=svg){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n;}
+const links=days.map((d,i)=>({ ...d,x:24+i*48,y:29,angle:i%2? -27:27,color:d.done?'#77d8a4':d.today?'#ad83ff':'#667085'}));
+function outline(l,parent,extra={}){
+return node('rect',{x:l.x-(l.done?30:19),y:l.y-10,width:l.done?60:38,height:20,rx:10,transform:'rotate('+l.angle+' '+l.x+' '+l.y+')',fill:'none',stroke:l.color,'stroke-width':4,'stroke-linecap':'round',...(!l.done?{'stroke-dasharray':'5 4'}:{}),...extra},parent);
+}
+links.forEach(l=>{const g=node('g',{});if(fresh&&l.today)g.setAttribute('class','chain-new-link');outline(l,g);const t=node('text',{x:l.x,y:70,'text-anchor':'middle','font-size':10,fill:l.done?'#dce4ef':'#8993a5'});t.textContent=l.label;});
+/* Alternate the foreground strand at each overlap to make adjacent completed links interlock. */
+links.slice(0,-1).forEach((l,i)=>{
+const r=links[i+1];if(!l.done||!r.done)return;
+const front=i%2?l:r;
+const cx=(l.x+r.x)/2,cy=29+(i%2?-1:1)*12;
+const id='chain-weave-'+i;
+const clip=node('clipPath',{id});node('circle',{cx,cy,r:8},clip);
+const g=node('g',{'clip-path':'url(#'+id+')'});
+outline(front,g,{stroke:'#1b2536','stroke-width':8});
+outline(front,g);
+});
+container.append(svg);
 $('chainmessage').textContent=todayDone?'Today is complete. Your chain is growing.':streak?'Complete today to add link '+(streak+1)+'. Your chain is still intact.':'Complete today to start a new chain.';
 }
 
