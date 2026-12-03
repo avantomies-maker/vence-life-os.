@@ -570,7 +570,9 @@ weekDates.push(iso(d));
 
 const monthDates=[];
 
-for(let n=1;n<=current.getDate();n++){
+// Monthly progress is measured against the entire calendar month.
+const daysInMonth=new Date(current.getFullYear(),current.getMonth()+1,0).getDate();
+for(let n=1;n<=daysInMonth;n++){
 
 monthDates.push(now.slice(0,7)+'-'+pad(n));
 
