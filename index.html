@@ -593,7 +593,9 @@ return Math.round(sum/dates.length);
 
 const weeklyProgress=Math.round(100*weeklyGoals.reduce((sum,goal)=>sum+Math.min(1,weeklyCount(goal,map,weekDates)/goal.target),0)/weeklyGoals.length);
 // Weekly score combines daily consistency and flexible target attainment equally.
-ring('week',Math.round((average(weekDates)+weeklyProgress)/2));
+// Daily portion uses all seven calendar days; future days contribute zero.
+const weeklyDailyProgress=weekDates.reduce((sum,date)=>sum+percent(map.get(date)||{date,checks:{}}),0)/7;
+ring('week',Math.round((weeklyDailyProgress+weeklyProgress)/2));
 renderWeekly(map,weekDates,today);
 
 // Monthly flexible targets are prorated for partial calendar weeks.
