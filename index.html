@@ -327,7 +327,7 @@ let state=null;
 let activeTimer=null;
 
 
-const weeklyGoals=[
+const allWeeklyGoals=[
 {name:'Cold Exposure',target:3,fields:['Cold Exposure'],hint:'Ice water or contrast shower · safety first'},
 {name:'Strength Training',target:3,fields:['Strength','Back Workout','Leg Day','Chest Workout'],write:'Strength'},
 {name:'Cardio / Swimming',target:1,fields:['Cardio']},
@@ -340,6 +340,7 @@ const weeklyGoals=[
 {name:'Weekly Life Review',target:1,fields:['Weekly Life Review']},
 {name:'Business Deep Work',target:3,fields:['Business Deep Work']}
 ];
+const weeklyGoals=allWeeklyGoals.filter(goal=>['Cold Exposure','Strength Training'].includes(goal.name));
 function scheduled(date){return ['Take Vitamins','Back Roller','Journaling'];}
 function weekStart(date){const d=fromIso(date);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;}
 function weeklyCount(goal,map,dates){
@@ -380,7 +381,7 @@ const source=raw.checks&&typeof raw.checks==='object'?raw.checks:raw;
 
 const checks={};
 
-for(const name of new Set([...labels,...weeklyGoals.flatMap(goal=>goal.fields),...mindsetFields]))checks[name]=source[name]===true;
+for(const name of new Set([...labels,...allWeeklyGoals.flatMap(goal=>goal.fields),...mindsetFields]))checks[name]=source[name]===true;
 
 return {id:raw.id,date,checks};
 
@@ -439,7 +440,7 @@ node._animation=requestAnimationFrame(step);
 let analyticsPeriod=30,analyticsHabit='Take Vitamins';
 function analyticsCompleted(log,name){
 if(!log)return false;
-const goal=weeklyGoals.find(g=>g.name===name);
+const goal=allWeeklyGoals.find(g=>g.name===name);
 return goal?goal.fields.some(f=>log.checks?.[f]===true):log.checks?.[name]===true;
 }
 function renderAnalytics(){
@@ -480,7 +481,7 @@ weeks.setAttribute('aria-label',analyticsHabit+' completion in the last 12 weeks
 }
 function initAnalytics(){
 const selector=$('analytics-habit');
-for(const name of [...scheduled(''),...weeklyGoals.map(g=>g.name)]){
+for(const name of [...scheduled(''),...allWeeklyGoals.map(g=>g.name)]){
 const opt=document.createElement('option');opt.value=name;opt.textContent=name;selector.append(opt);
 }
 selector.value=analyticsHabit;
