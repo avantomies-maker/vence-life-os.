@@ -596,7 +596,23 @@ const weeklyProgress=Math.round(100*weeklyGoals.reduce((sum,goal)=>sum+Math.min(
 ring('week',Math.round((average(weekDates)+weeklyProgress)/2));
 renderWeekly(map,weekDates,today);
 
-ring('month',average(monthDates));
+// Monthly flexible targets are prorated for partial calendar weeks.
+const monthWeeks=new Map();
+for(const date of monthDates){
+const key=iso(weekStart(date));
+if(!monthWeeks.has(key))monthWeeks.set(key,[]);
+monthWeeks.get(key).push(date);
+}
+let monthlyFlexibleDone=0,monthlyFlexibleTarget=0;
+for(const dates of monthWeeks.values()){
+for(const goal of weeklyGoals){
+const target=goal.target*dates.length/7;
+monthlyFlexibleTarget+=target;
+monthlyFlexibleDone+=Math.min(target,weeklyCount(goal,map,dates.filter(date=>date<=now)));
+}
+}
+const monthlyFlexible=monthlyFlexibleTarget?100*monthlyFlexibleDone/monthlyFlexibleTarget:0;
+ring('month',Math.round((average(monthDates)+monthlyFlexible)/2));
 
 renderChain(map,current,now);
 
