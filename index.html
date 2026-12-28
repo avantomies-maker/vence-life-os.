@@ -409,6 +409,60 @@
         font-size: 14px;
       }
     }
+
+    section .row,
+    .item,
+    [data-id] .name {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .carry {
+      opacity: 0.42;
+    }
+    #dock {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 62px;
+      background: #14141b;
+      z-index: 7;
+      display: flex;
+      gap: 3px;
+      padding: 5px;
+    }
+    #dock[hidden],
+    #preview[hidden] {
+      display: none;
+    }
+    #dock div {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      font-size: clamp(10px, 2.8vw, 14px);
+      background: #262531;
+      border-bottom: 3px solid var(--c);
+    }
+    #preview {
+      position: absolute;
+      pointer-events: none;
+      z-index: 3;
+      inset-inline: 1px;
+      border-radius: 8px;
+      border: 2px dashed var(--v);
+      background: #b88cff44;
+    }
+    #hint {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 230px;
+      font-size: 12px;
+    }
   </style>
   <header>
     <b class="logo">V</b><strong>LIFE OS</strong><small>VENCE EDITION</small
@@ -604,7 +658,7 @@
           .filter(complete)
           .map((t) => row(t))
           .join("") +
-        "</details><p><small>Задачи хранятся в этом браузере. ⠿ — перенос. ◈ — Dashboard.</small></p><footer><button id=undo " +
+        "</details><p><small>Задачи хранятся в этом браузере. Тяни за название задачи. ◈ — Dashboard.</small></p><footer><button id=undo " +
         (previous ? "" : "disabled") +
         ">↶</button><button id=export>Экспорт</button><button id=import>Импорт</button></footer>";
       $("dates").innerHTML =
@@ -823,7 +877,7 @@
       put({
         id: current || crypto.randomUUID(),
         name,
-        g: h >= 0 ? 1 : +$("group").value,
+        g: +$("group").value,
         h,
         d: $("date").value,
         m: $("time").value ? minutes($("time").value) : null,
@@ -973,14 +1027,40 @@
       }
       e.target.value = "";
     };
+
+    const dock = document.createElement("div"),
+      preview = document.createElement("div");
+    dock.id = "dock";
+    preview.id = "preview";
+    dock.hidden = preview.hidden = true;
+    dock.innerHTML = groups
+      .map(
+        (g, i) =>
+          '<div data-g="' +
+          i +
+          '" style="--c:' +
+          colors[i] +
+          '">' +
+          g +
+          "</div>",
+      )
+      .join("");
+    document.body.append(dock, preview);
     document.addEventListener("pointerdown", (e) => {
-      let handle = e.target.closest(".grip,.block");
-      if (!handle || e.button || put.busy) return;
-      let el = handle.closest("[data-id]"),
-        t = find(el.dataset.id);
+      const el = e.target.closest("section .row,.item,.block");
+      if (
+        !el ||
+        e.target.closest(".check") ||
+        e.button ||
+        put.busy ||
+        drag ||
+        !e.isPrimary
+      )
+        return;
       drag = {
         el,
-        t,
+        t: find(el.dataset.id),
+        id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
         resize: e.target.matches(".resize"),
@@ -992,29 +1072,58 @@
     });
     function clearMark() {
       document.querySelector(".over")?.classList.remove("over");
-      $("hint").hidden = true;
+      $("hint").hidden = preview.hidden = true;
     }
     document.addEventListener("pointermove", (e) => {
-      if (!drag) return;
-      let { x, y, t, resize, offset } = drag,
-        X = e.clientX,
-        Y = e.clientY;
-      if (!drag.active && Math.hypot(X - x, Y - y) < 6) return;
-      drag.active = true;
+      if (!drag || drag.id !== e.pointerId) return;
+      if (
+        !drag.active &&
+        Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6
+      )
+        return;
+      if (!drag.active) {
+        drag.active = true;
+        drag.el.classList.add("carry");
+        if (
+          !drag.resize &&
+          ($("side").classList.contains("off") ||
+            (mobile.matches && !drag.el.closest("aside")))
+        )
+          dock.hidden = false;
+        drag.timer = setInterval(() => {
+          let box = drag.box;
+          if (!box) return;
+          let rect = box.getBoundingClientRect(),
+            dy =
+              drag.Y - rect.top < 35 ? -8 : rect.bottom - drag.Y < 35 ? 8 : 0;
+          if (dy) {
+            let old = box.scrollTop;
+            box.scrollTop += dy;
+            if (old !== box.scrollTop) aim(drag.X, drag.Y);
+          }
+        }, 32);
+      }
+      aim(e.clientX, e.clientY);
+    });
+    function aim(X, Y) {
+      let { x, y, t, resize, offset } = drag;
+      Object.assign(drag, { X, Y, result: null, box: null });
       clearMark();
-      drag.result = null;
       if (
         mobile.matches &&
         drag.el.closest("aside") &&
         X < $("side").getBoundingClientRect().left + 20
       ) {
         $("side").style.visibility = "hidden";
+        dock.hidden = false;
       }
       let target = document
           .elementFromPoint(X, Y)
           ?.closest("[data-day],[data-loose],[data-g],[data-date]"),
         v = { ...t },
         label = "";
+      if (!resize && !target && document.elementFromPoint(X,Y)?.closest(".axis")) target=document.elementFromPoint(56,Y)?.closest("[data-day]");
+      if (!resize) drag.box = target?.closest("#scroll,aside,#loose");
       if (resize) {
         v.len = Math.max(
           15,
@@ -1037,27 +1146,44 @@
         v.m = null;
         label = v.d;
       }
+      if (v.m !== null) {
+        let col = resize ? drag.el.parentElement : target;
+        col.append(preview);
+        preview.hidden = false;
+        preview.style.top = v.m * 1.2 + "px";
+        preview.style.height = v.len * 1.2 + "px";
+      }
       drag.result = v;
       target.classList.add("over");
       let hint = $("hint");
       hint.hidden = false;
-      hint.textContent = label;
-      hint.style.left = Math.max(0, Math.min(innerWidth - 140, X - 45)) + "px";
+      hint.textContent = label + " · " + v.name;
+      hint.style.left = Math.max(0, Math.min(innerWidth - 232, X - 45)) + "px";
       hint.style.top = Math.max(0, Y - 50) + "px";
-    });
+    }
     function endDrag(e) {
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.id) return;
+      clearInterval(drag.timer);
+      drag.el.classList.remove("carry");
+      dock.hidden = true;
       let d = drag;
       drag = null;
       clearMark();
       $("side").style.visibility = "";
       if (d.active) {
         ignore = Date.now() + 250;
-        if (e.type === "pointerup" && d.result) put(d.result);
+        if (e.type === "pointerup" && d.result) {
+          if (!d.result.d && mobile.matches) data.mobileOff = false;
+          put(d.result);
+        }
       }
     }
     document.addEventListener("pointerup", endDrag);
     document.addEventListener("pointercancel", endDrag);
+    document.addEventListener("lostpointercapture", endDrag);
+    window.addEventListener("blur", () => {
+      if (drag) endDrag({ pointerId: drag.id });
+    });
     function center() {
       $("scroll").scrollTop = (now().getHours() - 1) * 72;
     }
