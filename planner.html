@@ -572,7 +572,7 @@
           .replaceAll("&", "&amp;")
           .replaceAll("<", "&lt;")
           .replaceAll(">", "&gt;");
-    if (location.hash && location.hash !== "#planner")
+    if (location.hash && location.hash !== "#planner" && !location.hash.startsWith("#inbox="))
       location.replace("/dashboard" + location.hash);
     let data = JSON.parse(
         localStorage.getItem(key) || '{"tasks":[],"fold":{}}',
@@ -1273,7 +1273,28 @@
         }
       } catch {}
     }
+    function receiveInbox() {
+      const prefix = "#inbox=";
+      if (!location.hash.startsWith(prefix)) return;
+      const raw = location.hash.slice(prefix.length);
+      history.replaceState(history.state, "", location.pathname + location.search);
+      let name;
+      try { name = decodeURIComponent(raw).trim(); }
+      catch { return alert("Проверь кодирование URL в Командах."); }
+      if (!name) return;
+      if ($("edit").open || put.busy || drag)
+        return alert("Заверши редактирование и повтори команду. Задача не добавлена.");
+      data = JSON.parse(localStorage.getItem(key) || JSON.stringify(data));
+      snapshot();
+      list().unshift({id:crypto.randomUUID(), name, g:0, h:-1, d:"", m:null, len:60, done:false});
+      data.fold[0]=false;
+      data[mobile.matches?"mobileOff":"off"]=false;
+      save();
+      $("side").scrollTop=0;
+    }
+    window.addEventListener("hashchange",receiveInbox);
     render();
+    receiveInbox();
     center();
     setInterval(tick, 30000);
     refresh();
