@@ -689,7 +689,8 @@
                   (!tasks.length && !i
                     ? "<small>Новые задачи появятся здесь</small>"
                     : "")) +
-              (!i && !fold ? '<details><summary>Из Напоминаний</summary><p><small>Нужна команда LIFE OS Sync. Одна строка — одна задача. Совпадающие названия пропускаются.</small></p><a style="display:block;text-align:center" href="shortcuts://run-shortcut?name=LIFE%20OS%20Sync">Запустить LIFE OS Sync</a><button style="width:100%;margin-top:5px" id="pasteReminders">Вставить из буфера</button></details>' : "") +
+              (!i && !fold ? '<button id="syncApple" style="width:100%;margin-top:6px;color:#dac2ff">'+(localStorage.getItem("vence.sync")?"Обновить Reminders":"Подключить Reminders")+'</button>' : "") +
+              (!i && !fold ? '<details><summary>Ручной импорт</summary><p><small>Нужна команда LIFE OS Sync. Одна строка — одна задача. Совпадающие названия пропускаются.</small></p><a style="display:block;text-align:center" href="shortcuts://run-shortcut?name=LIFE%20OS%20Sync">Запустить LIFE OS Sync</a><button style="width:100%;margin-top:5px" id="pasteReminders">Вставить из буфера</button></details>' : "") +
               "</section>"
             );
           })
@@ -1027,6 +1028,8 @@
           setTimeout(() => URL.revokeObjectURL(link.href), 3000);
           return;
         }
+        case "syncApple":
+          return pullApple(true);
         case "pasteReminders":
           navigator.clipboard.readText().then(text=>{
             if(text.trim() && confirm("Добавить строки из буфера в Inbox?")) importReminders(text);
@@ -1279,7 +1282,29 @@
         }
       } catch {}
     }
-    function importReminders(text) {
+    let pulling=false;
+    async function pullApple(manual=false){
+      if(pulling || drag || put.busy || $("edit").open || document.hidden)return;
+      let token=localStorage.getItem("vence.sync");
+      if(!token && manual) token=prompt("Вставь личный ключ LIFE OS из Notion")?.trim();
+      if(!token)return;
+      if(!/^[a-f0-9]{64}$/.test(token)){if(manual)alert("Нужны 64 символа ключа");return}
+      pulling=true;
+      try{
+        const r=await fetch("/api/reminders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:token}),cache:"no-store",signal:AbortSignal.timeout(20000)});
+        if(r.status===403)localStorage.removeItem("vence.sync");
+        if(!r.ok)throw Error();
+        const result=await r.json();
+        if(typeof result.text!=="string")throw Error();
+        localStorage.setItem("vence.sync",token);
+        if(drag||put.busy||$("edit").open)return;
+        if(!manual && localStorage.getItem("vence.seen")===result.updated)return;
+        importReminders(result.text,!manual);
+        if(result.updated)localStorage.setItem("vence.seen",result.updated);
+      }catch{if(manual)alert("Не удалось подключиться. Проверь сеть и ключ.")}
+      finally{pulling=false}
+    }
+    function importReminders(text,quiet=false) {
       if ($("edit").open || put.busy || drag) return alert("Заверши редактирование и повтори импорт.");
       const names = text.split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean);
       if (names.length>500) return alert("Импортируй до 500 напоминаний за раз.");
@@ -1293,8 +1318,10 @@
         added.push({id:crypto.randomUUID(),name,reminderName:name,g:0,h:-1,d:"",m:null,len:60,done:false});
       }
       if(added.length){snapshot();list().unshift(...added)}
-      data.fold[0]=false;
-      data[mobile.matches?"mobileOff":"off"]=false;
+      if(!quiet){
+        data.fold[0]=false;
+        data[mobile.matches?"mobileOff":"off"]=false;
+      }else if(!added.length)return;
       save();
       $("side").scrollTop=0;
       const msg=document.createElement("div");
@@ -1329,6 +1356,9 @@
     render();
     receiveInbox();
     center();
+    pullApple();
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)pullApple()});
+    setInterval(()=>pullApple(),120000);
     setInterval(tick, 30000);
     refresh();
     window.addEventListener("focus", refresh);
