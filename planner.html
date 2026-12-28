@@ -497,12 +497,20 @@
       max-width: 230px;
       font-size: 12px;
     }
+  
+    #backHome{display:grid;place-items:center;flex:0 0 48px;height:48px;padding:0;background:#d1aaff;color:#21152e;border-radius:14px}
+    #backHome:active{transform:scale(.94)}
+    article,#scroll,#loose,.axis{touch-action:pan-y pinch-zoom}
+    @media(max-width:370px){header{gap:2px}header button{padding-inline:4px}#month{font-size:13px}}
   </style>
   <header>
+    <a id="backHome" href="/" aria-label="Вернуться в LIFE OS">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+    </a>
     <b class="logo">V</b><strong>LIFE OS</strong><small>VENCE EDITION</small
     ><b id="month"></b><button id="prev">‹</button
     ><button id="today">Сегодня</button><button id="next">›</button
-    ><a href="/" title="Привычки и аналитика">◈</a
+    
     ><button id="panel">☰</button><button class="accent" id="add">＋</button>
   </header>
   <main>
@@ -1221,6 +1229,28 @@
     document.addEventListener("lostpointercapture", endDrag);
     window.addEventListener("blur", () => {
       if (drag) endDrag({ pointerId: drag.id });
+    });
+    let edgeStart = null;
+    document.addEventListener("pointerdown", e => {
+      edgeStart = null;
+      if (e.pointerType !== "touch" || !e.isPrimary || e.clientX > 48 ||
+          !e.target.closest("article") || e.target.closest("[data-id],button") ||
+          $("edit").open || drag || put.busy) return;
+      edgeStart = {id:e.pointerId,x:e.clientX,y:e.clientY};
+    });
+    document.addEventListener("pointermove", e => {
+      if(edgeStart && (e.clientX < edgeStart.x - 10 ||
+          Math.abs(e.clientY-edgeStart.y)>40)) edgeStart=null;
+    });
+    document.addEventListener("pointercancel",()=>{edgeStart=null});
+    document.addEventListener("pointerup", e => {
+      const start=edgeStart;
+      edgeStart=null;
+      if(start && start.id===e.pointerId && e.clientX-start.x>=75 &&
+          Math.abs(e.clientY-start.y)<40 && !put.busy && !$("edit").open){
+        ignore=Date.now()+350;
+        location.assign($("backHome").href);
+      }
     });
     function center() {
       $("scroll").scrollTop = (now().getHours() - 1) * 72;
