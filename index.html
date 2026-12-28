@@ -436,6 +436,7 @@
       }
     }
 
+    section .goal,
     section .row,
     .item,
     [data-id] .name {
@@ -626,7 +627,7 @@
         done.size +
         "/" +
         targets[i] +
-        "</span>＋</button>"
+        "</span>⠿</button>"
       );
     }
     function render() {
@@ -1073,7 +1074,7 @@
       .join("");
     document.body.append(dock, preview);
     document.addEventListener("pointerdown", (e) => {
-      const el = e.target.closest("section .row,.item,.block");
+      const el = e.target.closest("section .goal,section .row,.item,.block");
       if (
         !el ||
         e.target.closest(".check") ||
@@ -1085,7 +1086,10 @@
         return;
       drag = {
         el,
-        t: find(el.dataset.id),
+        t: el.dataset.goal == null ? find(el.dataset.id) : {
+          id: crypto.randomUUID(), g: 1, h: +el.dataset.goal,
+          name: goals[el.dataset.goal], d: "", m: null, len: 60, done: false,
+        },
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
@@ -1163,6 +1167,7 @@
         v.m = Math.min(1440 - v.len, slot(target, Y - offset));
         label = clock(v.m) + " – " + clock(v.m + v.len);
       } else if (target.dataset.g != null) {
+        if (drag.el.dataset.goal != null && target.contains(drag.el)) return;
         v.g = +target.dataset.g;
         v.d = "";
         v.m = null;
