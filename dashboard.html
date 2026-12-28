@@ -188,7 +188,11 @@ body{background:radial-gradient(ellipse at 90% 0%,#19263b 0%,#0d101b 46%);min-he
 .chainlinks{display:block}.chainlinks>svg{display:block;width:100%;height:auto;overflow:visible}.chain-new-link{transform-box:fill-box;transform-origin:center;animation:chainjoinstraight .65s cubic-bezier(.2,.8,.2,1) both}@keyframes chainjoinstraight{0%{transform:translateX(9px) scale(.7);opacity:.25}65%{transform:scale(1.08);filter:drop-shadow(0 0 7px #77d8a4)}100%{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.chain-new-link{animation:none}}
 </style>
 
-</head>
+<style>
+.head{position:sticky;top:0;z-index:10;background:#0d101b;padding:10px 0;align-items:center}
+.planner-launch{display:inline-flex;align-items:center;gap:7px;flex:none;min-height:44px;padding:0 15px;border-radius:14px;background:#d1aaff;color:#1c122b;font:700 16px system-ui;text-decoration:none}
+html{scroll-padding-top:135px}
+</style></head>
 
 <body>
 
@@ -204,7 +208,7 @@ body{background:radial-gradient(ellipse at 90% 0%,#19263b 0%,#0d101b 46%);min-he
 
 </div>
 
-<div class="pill">VENCE EDITION</div>
+<a class="planner-launch" href="/planner"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18"/></svg>Planner</a>
 
 </header>
 
@@ -215,7 +219,7 @@ body{background:radial-gradient(ellipse at 90% 0%,#19263b 0%,#0d101b 46%);min-he
 <p>VISUALIZE → INTEND → CREATE → LIVE</p>
 </section>
 <nav class="life-nav" aria-label="LIFE OS sections">
-<a href="/"><span>←</span>Planner</a>
+
 <a class="current" href="#dashboard" aria-current="page"><span>◈</span>Dashboard</a>
 <a href="#vision"><span>◉</span>Vision</a>
 <a href="#mindset"><span>✦</span>Mindset</a>
