@@ -1,0 +1,17 @@
+{
+  "name": "LIFE OS · Vence Edition",
+  "short_name": "LIFE OS",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101016",
+  "theme_color": "#101016",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
