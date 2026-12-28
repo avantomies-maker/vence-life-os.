@@ -572,7 +572,7 @@
           .replaceAll("&", "&amp;")
           .replaceAll("<", "&lt;")
           .replaceAll(">", "&gt;");
-    if (location.hash && location.hash !== "#planner" && !location.hash.startsWith("#inbox="))
+    if (location.hash && location.hash !== "#planner" && !/^#(inbox|reminders)=/.test(location.hash))
       location.replace("/dashboard" + location.hash);
     let data = JSON.parse(
         localStorage.getItem(key) || '{"tasks":[],"fold":{}}',
@@ -689,6 +689,7 @@
                   (!tasks.length && !i
                     ? "<small>Новые задачи появятся здесь</small>"
                     : "")) +
+              (!i && !fold ? '<details><summary>Из Напоминаний</summary><p><small>Нужна команда LIFE OS Sync. Одна строка — одна задача. Совпадающие названия пропускаются.</small></p><a style="display:block;text-align:center" href="shortcuts://run-shortcut?name=LIFE%20OS%20Sync">Запустить LIFE OS Sync</a><button style="width:100%;margin-top:5px" id="pasteReminders">Вставить из буфера</button></details>' : "") +
               "</section>"
             );
           })
@@ -1026,6 +1027,11 @@
           setTimeout(() => URL.revokeObjectURL(link.href), 3000);
           return;
         }
+        case "pasteReminders":
+          navigator.clipboard.readText().then(text=>{
+            if(text.trim() && confirm("Добавить строки из буфера в Inbox?")) importReminders(text);
+          }).catch(()=>alert("Разреши доступ к буферу обмена."));
+          return;
         case "import":
           return $("file").click();
       }
@@ -1273,14 +1279,41 @@
         }
       } catch {}
     }
+    function importReminders(text) {
+      if ($("edit").open || put.busy || drag) return alert("Заверши редактирование и повтори импорт.");
+      const names = text.split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean);
+      if (names.length>500) return alert("Импортируй до 500 напоминаний за раз.");
+      data=JSON.parse(localStorage.getItem(key)||JSON.stringify(data));
+      const norm = s=>s.normalize().toLowerCase().replace(/\s+/g," ");
+      const known=new Set(list().flatMap(t=>[norm(t.name),norm(t.reminderName||"")]));
+      const added=[];
+      for(const name of names){
+        if(known.has(norm(name))) continue;
+        known.add(norm(name));
+        added.push({id:crypto.randomUUID(),name,reminderName:name,g:0,h:-1,d:"",m:null,len:60,done:false});
+      }
+      if(added.length){snapshot();list().unshift(...added)}
+      data.fold[0]=false;
+      data[mobile.matches?"mobileOff":"off"]=false;
+      save();
+      $("side").scrollTop=0;
+      const msg=document.createElement("div");
+      msg.setAttribute("role","status");
+      msg.style.cssText="padding:10px;color:#cda6ff";
+      msg.textContent="Добавлено: "+added.length+" · Пропущено: "+(names.length-added.length);
+      $("side").prepend(msg);
+      setTimeout(()=>msg.remove(),5000);
+    }
     function receiveInbox() {
-      const prefix = "#inbox=";
+      const batch = location.hash.startsWith("#reminders=");
+      const prefix = batch ? "#reminders=" : "#inbox=";
       if (!location.hash.startsWith(prefix)) return;
       const raw = location.hash.slice(prefix.length);
       history.replaceState(history.state, "", location.pathname + location.search);
       let name;
       try { name = decodeURIComponent(raw).trim(); }
       catch { return alert("Проверь кодирование URL в Командах."); }
+      if (batch) return importReminders(name);
       if (!name) return;
       if ($("edit").open || put.busy || drag)
         return alert("Заверши редактирование и повтори команду. Задача не добавлена.");
