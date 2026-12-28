@@ -248,9 +248,35 @@
       position: relative;
       background-image: repeating-linear-gradient(
         to bottom,
-        var(--line) 0 1px,
-        transparent 1px 72px
+        #43434f 0 1px,
+        transparent 1px 18px,
+        #20202a 18px 19px,
+        transparent 19px 36px,
+        #30303d 36px 37px,
+        transparent 37px 54px,
+        #20202a 54px 55px,
+        transparent 55px 72px
       );
+    }
+    .axis {
+      background: none;
+    }
+    .axis span::before, .axis span::after {
+      content: "";
+      position: absolute;
+      right: -5px;
+      top: 18px;
+      width: 7px;
+      height: 1px;
+      background: #777589;
+      box-shadow: 0 36px #777589;
+      pointer-events: none;
+    }
+    .axis span::after {
+      top: 36px;
+      width: 14px;
+      background: #aca8bd;
+      box-shadow: none;
     }
     .axis span {
       position: absolute;
