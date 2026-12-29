@@ -191,6 +191,8 @@
       display: grid;
       grid-template-columns: 48px var(--day-columns, repeat(7, minmax(0, 1fr)));
     }
+    #dates, #loose, #scroll { scrollbar-gutter: stable; }
+    #dates { overflow: hidden; }
     .grid > div {
       border-right: 1px solid var(--line);
       min-width: 0;
