@@ -189,7 +189,7 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: 48px repeat(7, minmax(0, 1fr));
+      grid-template-columns: 48px var(--day-columns, repeat(7, minmax(0, 1fr)));
     }
     .grid > div {
       border-right: 1px solid var(--line);
@@ -199,7 +199,14 @@
       text-align: center;
       padding: 11px 0;
       color: #abaabb;
+      cursor: pointer;
     }
+    .date.sel {
+      box-shadow: inset 0 -3px var(--v);
+      background: #211c2c;
+      color: #f6f5fc;
+    }
+    .date:focus-visible { outline: 2px solid var(--v); outline-offset: -2px; }
     .date b {
       display: inline-block;
       font-size: 17px;
@@ -459,7 +466,7 @@
         z-index: 4;
       }
       #dates {
-        grid-template-columns: repeat(7, 1fr);
+        grid-template-columns: var(--day-columns, repeat(7, minmax(0, 1fr)));
       }
       #dates > div:first-child {
         display: none;
@@ -468,9 +475,6 @@
         display: block;
         width: 32px;
         margin: auto;
-      }
-      .sel {
-        box-shadow: inset 0 -3px var(--v);
       }
       #loose,
       #hours {
@@ -691,10 +695,15 @@
         "</span>⠿</button>"
       );
     }
+    function dayColumns(visibleDays, selected) {
+      return visibleDays.map(d => `minmax(0, ${d === selected ? 2 : 1}fr)`).join(" ");
+    }
     function render() {
       let monday = shift(focus, -((focus.getDay() + 6) % 7)),
         today = iso(now());
       days = Array.from({ length: 7 }, (_, i) => iso(shift(monday, i)));
+      const selected = iso(focus);
+      document.querySelector("article").style.setProperty("--day-columns", dayColumns(days, selected));
       $("month").textContent = focus
         .toLocaleDateString("ru", {
           month: mobile.matches ? "short" : "long",
@@ -761,9 +770,9 @@
             (d, i) =>
               '<div data-date="' +
               d +
-              '" class="date ' +
+              '" role="button" tabindex="0" aria-pressed="' + (d === selected) + '" class="date ' +
               (d === today ? "today " : "") +
-              (d === iso(focus) ? "sel" : "") +
+              (d === selected ? "sel" : "") +
               '">' +
               ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i] +
               " <b>" +
@@ -771,7 +780,7 @@
               "</b></div>",
           )
           .join("");
-      const hide = (d) => (d === iso(focus) ? "" : "hide");
+      const hide = (d) => (d === selected ? "" : "hide");
       $("loose").innerHTML =
         "<div class=label>Без<br>времени</div>" +
         days
@@ -1027,6 +1036,20 @@
         if(task && !drag && !put.busy && !$("edit").open) openTask(task);
       },350)};
     }
+    function selectDate(date) {
+      if (date === iso(focus)) return;
+      focus = new Date(date + "T12:00");
+      render();
+    }
+    $("dates").addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const date = e.target.closest("[data-date]")?.dataset.date;
+      if (!date) return;
+      e.preventDefault();
+      cancelTap();
+      selectDate(date);
+      $("dates").querySelector(`[data-date="${date}"]`)?.focus();
+    });
     document.addEventListener("click", (e) => {
       if (Date.now() < ignore || put.busy) return;
       let el = e.target,
@@ -1061,11 +1084,14 @@
         return save();
       }
       if (el.closest("[data-date]")) {
-        focus = new Date(el.closest("[data-date]").dataset.date + "T12:00");
-        return render();
+        return selectDate(el.closest("[data-date]").dataset.date);
       }
-      if (el.dataset.loose) return openTask({ d: el.dataset.loose });
+      if (el.dataset.loose) {
+        if (!mobile.matches && el.dataset.loose !== iso(focus)) return selectDate(el.dataset.loose);
+        return openTask({ d: el.dataset.loose });
+      }
       if (el.dataset.day) {
+        if (!mobile.matches && el.dataset.day !== iso(focus)) return selectDate(el.dataset.day);
         let m = slot(el, e.clientY);
         return openTask({ d: el.dataset.day, m, len: Math.min(60, 1440 - m) });
       }
