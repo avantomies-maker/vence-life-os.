@@ -306,6 +306,50 @@
       cursor: grab;
       font-size: 12px;
     }
+    .block.compact {
+      flex-direction: row;
+      align-items: center;
+      padding: 0 20px 0 5px;
+      border-radius: 5px;
+      container-type: inline-size;
+    }
+    .block.compact .name {
+      flex: 1;
+      min-width: 0;
+      max-height: none;
+      height: 100%;
+      line-height: 16px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      border-radius: 0;
+    }
+    .block.compact small {display:none}
+    @container (min-width: 175px) {
+      .block.compact small {display:block; white-space:nowrap; margin-left:6px}
+    }
+    .block.compact .resize {
+      left:auto;
+      width:20px;
+      height:100%;
+      display:grid;
+      place-items:center;
+    }
+    .block.compact .resize:after {width:11px; height:3px; margin:0}
+    .block.short {
+      padding: 2px 4px 0;
+      border-radius: 6px;
+    }
+    .block.short .name {
+      max-height:none;
+      line-height:16px;
+      white-space:nowrap;
+      border-radius:0;
+    }
+    .block.short small {line-height:14px; white-space:nowrap; overflow:hidden}
+    .block.short .resize {left:auto; width:24px; height:16px}
+    .block.short .resize:after {width:13px; margin:7px auto}
+    .block.short small {margin-right:18px}
     .block .name {
       font-weight: bold;
       white-space: normal;
@@ -781,6 +825,7 @@
                     '<div data-id="' +
                     t.id +
                     '" class="block ' +
+                    (t.len < 30 ? "compact " : t.len < 45 ? "short " : "") +
                     (complete(t) ? "done" : "") +
                     '" style="--c:' +
                     colors[t.g] +
