@@ -1,4 +1,4 @@
-// LIFE OS Today
+// LIFE OS Today v2
 const base="https://vence-life-os.pages.dev"
 const slot="vence.today.v1"
 const w=new ListWidget()
@@ -18,18 +18,45 @@ const top=w.addStack()
 label(top,"V  LIFE OS",14,purple,true)
 top.addSpacer()
 const fmt=n=>String(n).padStart(2,"0")
+const enabled=slot+".reminders"
+async function syncReminders(key){
+ if(!config.runsInApp&&!Keychain.contains(enabled))return "Запусти в Scriptable"
+ let rows
+ try{
+ const lists=(await Calendar.forReminders()).filter(c=>c.title==="Reminders")
+ if(lists.length!==1)return lists.length?"Два списка Reminders":"Проверь список Reminders"
+ rows=await Reminder.allIncomplete(lists)
+ }catch{return "Проверь доступ к Reminders"}
+ const names=rows.map(r=>(r.title||"").replace(/[\r\n]+/g," ").trim()).filter(Boolean).sort()
+ const text=names.join("\n")
+ if(names.length>500||text.length>16000)return "Список слишком большой"
+ try{
+ const req=new Request(base+"/api/reminders")
+ req.method="POST"
+ req.headers={"Content-Type":"application/json"}
+ req.body=JSON.stringify({key,text})
+ req.timeoutInterval=12
+ const reply=await req.loadJSON()
+ if(req.response.statusCode!==200||!reply.ok)return "Ошибка Reminders"
+ if(config.runsInApp)Keychain.set(enabled,"1")
+ const d=new Date()
+ return "Reminders ✓ "+names.length+" · "+fmt(d.getHours())+":"+fmt(d.getMinutes())
+ }catch{return "Нет связи с Reminders"}
+}
+let sync
 async function load(){
  let key=Keychain.contains(slot)?Keychain.get(slot):""
  if(!key&&config.runsInApp){
  const a=new Alert()
  a.title="Ключ LIFE OS"
- a.message="Вставь ключ из Notion для чтения расписания."
+ a.message="Вставь ключ из Notion для расписания и отправки названий из Reminders."
  a.addSecureTextField("Ключ")
  a.addAction("Подключить")
  a.addCancelAction("Отмена")
  if(await a.presentAlert()>=0)key=a.textFieldValue(0).trim()
  }
  if(!key)return "Запусти скрипт в Scriptable"
+ sync=syncReminders(key).catch(()=>"Ошибка Reminders")
  const req=new Request(base+"/api/today")
  req.method="POST"
  req.headers={"Content-Type":"application/json"}
@@ -46,7 +73,7 @@ async function load(){
  const tasks=result.tasks
  const done=tasks.filter(t=>t.done).length
  const small=config.widgetFamily==="small"
- const max=config.widgetFamily==="large"?10:4
+ const max=config.widgetFamily==="large"?10:small?3:4
  label(top,small?done+"/"+tasks.length:result.date.slice(8)+"."+result.date.slice(5,7)+"   ✓ "+done+"/"+tasks.length,12,muted,true)
  if(!tasks.length)return "Сегодня задач нет"
  const rows=tasks.length>max?tasks.filter(t=>!t.done).concat(tasks.filter(t=>t.done)):tasks
@@ -56,7 +83,7 @@ async function load(){
  const time=t.m==null?"—":fmt(Math.floor(t.m/60))+":"+fmt(t.m%60)
  label(row,time+"  ",12,["#D2ABFF","#A6E879","#FF88AE","#71CAFF","#C499FF"][t.g]||purple,true)
  label(row,(t.done?"✓ ":"")+t.name,13,t.done?muted:"#FFFFFF",false)
- w.addSpacer(4)
+ w.addSpacer(2)
  }
  if(tasks.length>max)label(w,"Ещё "+(tasks.length-max)+" в Planner",10,muted,false)
  return ""
@@ -65,6 +92,7 @@ let msg
 try{msg=await load()}catch{msg="Нет связи с Planner"}
 if(msg){w.addSpacer();label(w,msg,13,muted,false)}
 w.addSpacer()
+if(sync)label(w,await sync,10,muted,false)
 Script.setWidget(w)
 if(config.runsInApp)await w.presentMedium()
 Script.complete()
