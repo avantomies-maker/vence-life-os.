@@ -717,6 +717,8 @@
         !!data[mobile.matches ? "mobileOff" : "off"] ||
           (mobile.matches && data.mobileOff === undefined),
       );
+      const syncSettingsOpen = $("syncSettings")?.open || false;
+      const manualImportOpen = $("manualImport")?.open || false;
       $("side").innerHTML =
         '<button id=cloudSync style="width:100%;margin-bottom:8px;color:#dac2ff;white-space:normal;height:auto;min-height:40px"></button>'+
         groups
@@ -747,8 +749,6 @@
                   (!tasks.length && !i
                     ? "<small>Новые задачи появятся здесь</small>"
                     : "")) +
-              (!i && !fold ? '<button id="syncApple" style="width:100%;margin-top:6px;color:#dac2ff">'+(localStorage.getItem("vence.sync")?"Обновить Reminders":"Подключить Reminders")+'</button>' : "") +
-              (!i && !fold ? '<details><summary>Ручной импорт</summary><p><small>Нужна команда LIFE OS Sync. Одна строка — одна задача. Совпадающие названия пропускаются.</small></p><a style="display:block;text-align:center" href="shortcuts://run-shortcut?name=LIFE%20OS%20Sync">Запустить LIFE OS Sync</a><button style="width:100%;margin-top:5px" id="pasteReminders">Вставить из буфера</button></details>' : "") +
               "</section>"
             );
           })
@@ -762,7 +762,10 @@
           .join("") +
         "</details><p><small>Двойной тап в календаре — отметить или снять отметку. Тяни за название задачи. ◈ — Dashboard.</small></p><footer><button id=undo " +
         (previous ? "" : "disabled") +
-        ">↶</button><button id=export>Экспорт</button><button id=import>Импорт</button></footer>";
+        ">↶</button><button id=export>Экспорт</button><button id=import>Импорт</button></footer>" +
+        '<details id="syncSettings"' + (syncSettingsOpen ? ' open' : '') + '><summary>Настройки синхронизации</summary>' +
+        '<button id="syncApple" style="width:100%;margin-top:6px;color:#dac2ff">'+(localStorage.getItem("vence.sync")?"Обновить Reminders":"Подключить Reminders")+'</button>' +
+        '<details id="manualImport"' + (manualImportOpen ? ' open' : '') + '><summary>Ручной импорт</summary><p><small>Нужна команда LIFE OS Sync. Одна строка — одна задача. Совпадающие названия пропускаются.</small></p><a style="display:block;text-align:center" href="shortcuts://run-shortcut?name=LIFE%20OS%20Sync">Запустить LIFE OS Sync</a><button style="width:100%;margin-top:5px" id="pasteReminders">Вставить из буфера</button></details></details>';
       statusCloud(statusText);
       $("cloudSync").onclick=()=>cloudSync(true);
       $("dates").innerHTML =
