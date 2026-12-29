@@ -707,6 +707,7 @@
           (mobile.matches && data.mobileOff === undefined),
       );
       $("side").innerHTML =
+        '<button id=cloudSync style="width:100%;margin-bottom:8px;color:#dac2ff;white-space:normal;height:auto;min-height:40px"></button>'+
         groups
           .map((g, i) => {
             let tasks = list().filter((t) => t.g === i && !t.d && !t.done),
@@ -748,7 +749,7 @@
           .filter(complete)
           .map((t) => row(t))
           .join("") +
-        "</details><p><small><button id=cloudSync style='width:100%;margin-bottom:8px'></button> Двойной тап в календаре — отметить или снять отметку. Тяни за название задачи. ◈ — Dashboard.</small></p><footer><button id=undo " +
+        "</details><p><small>Двойной тап в календаре — отметить или снять отметку. Тяни за название задачи. ◈ — Dashboard.</small></p><footer><button id=undo " +
         (previous ? "" : "disabled") +
         ">↶</button><button id=export>Экспорт</button><button id=import>Импорт</button></footer>";
       statusCloud(statusText);
@@ -1436,6 +1437,7 @@
     const identity=t=>t.reminderName?"r:"+t.reminderName.normalize().trim().toLowerCase().replace(/\s+/g," "):"t:"+t.id;
     function track(){
       if(!data.device)data.device=crypto.randomUUID();
+      if(!data.registered&&!data.dirty)data.dirty=crypto.randomUUID();
       const initial=!data.records;
       const records=data.records??={};
       const alive=new Set();
@@ -1460,12 +1462,16 @@
       if(syncing)return;
       let token=localStorage.getItem("vence.sync");
       if(!token&&manual)token=prompt("Вставь личный ключ LIFE OS из Notion")?.trim();
-      if(!token)return statusCloud("Подключить синхронизацию");
+      if(!token)return statusCloud("Подключить Planner · ввести ключ");
       if(!navigator.onLine)return statusCloud("Офлайн · повторить");
+      if(!/^[a-f0-9]{64}$/.test(token))return statusCloud("Проверь ключ · 64 символа");
       syncing=true;
+      statusCloud("Синхронизация…");
+      let stage="локальная копия";
       try{
         const backup=key+".backup";
         if(localStorage.getItem(backup)===null)localStorage.setItem(backup,JSON.stringify(list()));
+        stage="шифрование";
         const enc=new TextEncoder();
         const aes=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",enc.encode("Planner v1 "+token)),"AES-GCM",false,["encrypt","decrypt"]);
         const params=(iv,id)=>({name:"AES-GCM",iv,additionalData:enc.encode(id)});
@@ -1482,12 +1488,16 @@
           text=(gzip?"g:":":")+btoa(binary);
           if(text.length>170000)return statusCloud("Лимит облака · сделай экспорт");
         }
+        stage="сеть";
         const res=await fetch("/api/planner",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:token,device,text}),signal:AbortSignal.timeout(20000)});
+        if(!res.ok)stage="сервер "+res.status;
         if(res.status===403){localStorage.removeItem("vence.sync");return statusCloud("Ввести ключ LIFE OS")}
         if(!res.ok)throw Error();
         localStorage.setItem("vence.sync",token);
-        const remote=[];
+        stage="чтение данных";
+        const remote=[],devices=new Set([device]);
         for(const [id,payload] of (await res.json()).snapshots){
+          devices.add(id);
           const bytes=Uint8Array.from(atob(payload.split(":")[1]),c=>c.charCodeAt(0));
           let plain=await crypto.subtle.decrypt(params(bytes.slice(0,12),id),aes,bytes.slice(12));
           if(payload.startsWith("g:"))plain=await zip(plain,new DecompressionStream("gzip"));
@@ -1503,7 +1513,8 @@
             changed=true;
           }
         }
-        const next={...data,records};
+        stage="сохранение";
+        const next={...data,records,registered:true};
         if(next.dirty===rev)delete next.dirty;
         if(changed){
           const order=new Set([...list().map(identity),...Object.keys(records)]);
@@ -1512,14 +1523,14 @@
         localStorage.setItem(key,JSON.stringify(next));
         data=next;
         if(changed){previous=null;render()}
-        statusCloud(data.dirty?"Синхронизация…":"↻ Planner · "+new Date().toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"}));
+        statusCloud(data.dirty?"Синхронизация…":"↻ Копий: "+devices.size+" · "+new Date().toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"}));
         if(data.dirty)scheduleCloud();
-      }catch{statusCloud("Нет синхронизации · повторить")}
+      }catch{statusCloud("Ошибка: "+stage+" · повторить")}
       finally{syncing=false}
     }
     track();
     try{localStorage.setItem(key,JSON.stringify(data))}catch{alert("Хранилище заполнено. Экспортируй задачи.")}
-    statusText=localStorage.getItem("vence.sync")?"Синхронизация…":"Подключить синхронизацию";
+    statusText=localStorage.getItem("vence.sync")?"Синхронизация…":"Подключить Planner · ввести ключ";
     for(const event of ["online","pageshow","focus"])window.addEventListener(event,()=>scheduleCloud(100));
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)scheduleCloud(100)});
     setInterval(()=>{if(!document.hidden)cloudSync()},20000);
