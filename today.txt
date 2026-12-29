@@ -1,0 +1,70 @@
+// LIFE OS Today
+const base="https://vence-life-os.pages.dev"
+const slot="vence.today.v1"
+const w=new ListWidget()
+w.backgroundColor=new Color("#111016")
+w.setPadding(13,15,13,15)
+w.url=base+"/planner"
+w.refreshAfterDate=new Date(Date.now()+900000)
+const purple="#D2ABFF", muted="#ADABBC"
+function label(row,str,size,color,bold){
+ const t=row.addText(str)
+ t.font=bold?Font.boldSystemFont(size):Font.systemFont(size)
+ t.textColor=new Color(color)
+ t.lineLimit=1
+ return t
+}
+const top=w.addStack()
+label(top,"V  LIFE OS",14,purple,true)
+top.addSpacer()
+const fmt=n=>String(n).padStart(2,"0")
+async function load(){
+ let key=Keychain.contains(slot)?Keychain.get(slot):""
+ if(!key&&config.runsInApp){
+ const a=new Alert()
+ a.title="Ключ LIFE OS"
+ a.message="Вставь ключ из Notion для чтения расписания."
+ a.addSecureTextField("Ключ")
+ a.addAction("Подключить")
+ a.addCancelAction("Отмена")
+ if(await a.presentAlert()>=0)key=a.textFieldValue(0).trim()
+ }
+ if(!key)return "Запусти скрипт в Scriptable"
+ const req=new Request(base+"/api/today")
+ req.method="POST"
+ req.headers={"Content-Type":"application/json"}
+ req.body=JSON.stringify({key})
+ req.timeoutInterval=18
+ const result=await req.loadJSON()
+ if(req.response.statusCode===403){
+ if(Keychain.contains(slot))Keychain.remove(slot)
+ return "Проверь ключ в Scriptable"
+ }
+ if(!result.tasks)throw Error()
+ Keychain.set(slot,key)
+ if(!result.connected)return "Подключи Planner к облаку"
+ const tasks=result.tasks
+ const done=tasks.filter(t=>t.done).length
+ const small=config.widgetFamily==="small"
+ const max=config.widgetFamily==="large"?10:4
+ label(top,small?done+"/"+tasks.length:result.date.slice(8)+"."+result.date.slice(5,7)+"   ✓ "+done+"/"+tasks.length,12,muted,true)
+ if(!tasks.length)return "Сегодня задач нет"
+ const rows=tasks.length>max?tasks.filter(t=>!t.done).concat(tasks.filter(t=>t.done)):tasks
+ w.addSpacer(7)
+ for(const t of rows.slice(0,max)){
+ const row=w.addStack()
+ const time=t.m==null?"—":fmt(Math.floor(t.m/60))+":"+fmt(t.m%60)
+ label(row,time+"  ",12,["#D2ABFF","#A6E879","#FF88AE","#71CAFF","#C499FF"][t.g]||purple,true)
+ label(row,(t.done?"✓ ":"")+t.name,13,t.done?muted:"#FFFFFF",false)
+ w.addSpacer(4)
+ }
+ if(tasks.length>max)label(w,"Ещё "+(tasks.length-max)+" в Planner",10,muted,false)
+ return ""
+}
+let msg
+try{msg=await load()}catch{msg="Нет связи с Planner"}
+if(msg){w.addSpacer();label(w,msg,13,muted,false)}
+w.addSpacer()
+Script.setWidget(w)
+if(config.runsInApp)await w.presentMedium()
+Script.complete()
