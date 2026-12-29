@@ -746,7 +746,7 @@
           .filter(complete)
           .map((t) => row(t))
           .join("") +
-        "</details><p><small>Задачи хранятся в этом браузере. Тяни за название задачи. ◈ — Dashboard.</small></p><footer><button id=undo " +
+        "</details><p><small>Задачи хранятся в этом браузере. Двойной тап в календаре — отметить или снять отметку. Тяни за название задачи. ◈ — Dashboard.</small></p><footer><button id=undo " +
         (previous ? "" : "disabled") +
         ">↶</button><button id=export>Экспорт</button><button id=import>Импорт</button></footer>";
       $("dates").innerHTML =
@@ -1004,6 +1004,32 @@
       );
     }
     let ignore = 0;
+    let pendingTap = null;
+    function cancelTap() {
+      clearTimeout(pendingTap?.timer);
+      pendingTap = null;
+    }
+    const calendarCard = ".block, #loose .item";
+    document.addEventListener("pointerdown", e => {
+      if (!pendingTap) return;
+      if (e.target.closest(calendarCard)?.dataset.id !== pendingTap.id ||
+          e.target.closest(".check") || !e.isPrimary) return cancelTap();
+      clearTimeout(pendingTap.timer);
+    });
+    document.addEventListener("pointercancel", cancelTap);
+    window.addEventListener("blur", cancelTap);
+    document.addEventListener("visibilitychange", cancelTap);
+    document.addEventListener("scroll", cancelTap, true);
+    function tapEvent(t) {
+      const twice = pendingTap?.id === t.id && performance.now() - pendingTap.at <= 350;
+      cancelTap();
+      if (twice) return put({...t, done: !t.done});
+      pendingTap = {id:t.id, at:performance.now(), timer:setTimeout(()=>{
+        pendingTap=null;
+        const task=find(t.id);
+        if(task && !drag && !put.busy && !$("edit").open) openTask(task);
+      },350)};
+    }
     document.addEventListener("click", (e) => {
       if (Date.now() < ignore || put.busy) return;
       let el = e.target,
@@ -1018,6 +1044,9 @@
         !$("side").classList.contains("off")
       )
         return toggleSide();
+      if (t && e.detail !== 0 && el.closest(calendarCard) && !el.closest(".check"))
+        return tapEvent(t);
+      cancelTap();
       if (t)
         return el.closest(".check")
           ? put({ ...t, done: !t.done })
@@ -1271,6 +1300,7 @@
       clearMark();
       $("side").style.visibility = "";
       if (d.active) {
+        cancelTap();
         ignore = Date.now() + 250;
         if (e.type === "pointerup" && d.result) {
           if (!d.result.d && mobile.matches) data.mobileOff = false;
