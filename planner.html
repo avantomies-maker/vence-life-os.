@@ -903,14 +903,6 @@
         return alert(
           "Эта привычка уже отмечена в Daily Log. Убери связь с привычкой, чтобы закрыть задачу отдельно.",
         );
-      if (
-        sync &&
-        !t.done &&
-        !confirm(
-          "Снять отметку " + goals[t.h] + " за " + t.d + " и в Daily Log?",
-        )
-      )
-        return;
       if (sync) {
         if (
           list().some(
